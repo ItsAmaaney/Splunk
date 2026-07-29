@@ -173,6 +173,31 @@ Grades: A, B, A, C, A, B, B, A, C, A
 stats count           → 10
 stats count by grade  → A: 5, B: 3, C: 2
 ```
+## 🗂️ `metadata` Command
+
+`metadata` is a special Splunk command that gives you information **about your data** rather than searching through the data itself.
+
+`type=sourcetypes` tells it to list all the sourcetypes currently indexed in your Splunk.
+
+Think of it like asking:
+- Normal search = "show me the logs"
+- `metadata` = "show me what kinds of logs I have"
+
+### Useful `metadata` queries
+
+| Query | Purpose |
+|-------|---------|
+| `\| metadata type=sourcetypes` | List all sourcetypes indexed |
+| `\| metadata type=sources` | List all source files indexed |
+| `\| metadata type=hosts` | List all hosts sending data |
+
+##metadata only gives you info about your data — sourcetypes, sources, hosts, counts, last seen times.
+
+For status codes you need to actually search the data:
+
+sourcetype=access_* | stats count by status
+
+metadata is just for exploring what data you have. Once you know your sourcetypes, you switch to normal SPL to dig into the actual logs.
 
 ### Practical example — web access logs
 
