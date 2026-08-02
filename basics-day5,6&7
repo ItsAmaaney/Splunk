@@ -1,0 +1,198 @@
+## ➕ addtotals Command
+
+Adds up values across rows or columns in your results.
+
+### Row-wise total (default)
+Adds all column values across each row and creates a new column.
+
+```spl
+sourcetype=access_* clientip=87.194.216.51
+| timechart span=1d count by status
+| addtotals fieldname=total_requests
+```
+
+### Column-wise total
+Adds all values down each column and creates a grand total row at the bottom.
+
+```spl
+sourcetype=access_* clientip=87.194.216.51
+| timechart span=1d count by status
+| addtotals row=f col=t label="Grand Total"
+```
+
+### Key parameters
+
+| Parameter | Meaning |
+|-----------|---------|
+| `fieldname=` | Name the new total column (row-wise only) |
+| `row=f` | Don't add across rows |
+| `col=t` | Add down columns instead |
+| `label=` | Name the grand total row (col-wise only) |
+
+### `fieldname` vs `label`
+- `fieldname` — used when adding **rows** (default)
+- `label` — used when adding **columns** (`col=t`)
+
+## 🕵️ Investigation Exercises — Carding Attack Detection
+
+### Exercise 14 — Find active IPs during midnight hours
+```spl
+sourcetype=access_* earliest="06/06/2026:00:00:00" latest="06/13/2026:06:00:00"
+| stats count by clientip
+| sort -count
+| head 10
+```
+**Finding:** `87.194.216.51` dominated midnight hours — bot behavior confirmed.
+
+---
+
+### Exercise 15 — Check HTTP methods used by suspicious IP
+```spl
+sourcetype=access_* clientip=87.194.216.51
+| stats count by method
+| sort -count
+```
+**Finding:** 1500+ GET (scraping) + 700+ POST (automated purchases) = confirmed bot.
+
+---
+
+### Exercise 16 — Isolate POST requests and see target URIs
+```spl
+sourcetype=access_* clientip=87.194.216.51 method=POST
+| stats count by uri
+| sort -count
+```
+**Finding:** Bot hitting `/cart.do?action=purchase` and `/cart/success.do` with different JSESSIONID each time = different stolen card per session.
+
+---
+
+### Exercise 17 — Find ALL carding bots across entire dataset
+```spl
+sourcetype=access_* method=POST uri="/cart/success.do*"
+| stats dc(uri) as unique_sessions count as total_hits by clientip
+| where unique_sessions > 10
+| sort -unique_sessions
+```
+**Finding:** 48 IPs running the same carding attack simultaneously = P1 incident.
+
+---
+
+### Key concepts from these exercises
+
+| Concept | Meaning |
+|---------|---------|
+| `method=POST` | Filter only form submissions/purchases |
+| `uri="value*"` | Wildcard match — anything starting with that URI |
+| `dc(uri)` | Count unique URIs = count unique stolen cards used |
+| `unique_sessions > 10` | Bot filter — no legitimate user has 10+ different sessions |
+
+---
+
+### 🚨 Carding Attack — IOCs (Indicators of Compromise)
+
+| Signal | What it means |
+|--------|--------------|
+| High POST count from single IP | Automated purchasing bot |
+| Multiple unique JSESSIONIDs | Different stolen card per session |
+| `/cart/success.do` repeated hits | Successful fraudulent purchases |
+| Midnight activity spikes | Bot running off-peak to avoid detection |
+| 48 IPs same pattern | Coordinated carding operation |
+
+**SOC Action:** Block all flagged IPs, escalate to fraud team as P1 incident.
+
+---
+
+### Incident Priority Levels
+
+| Priority | Severity | Response Time |
+|----------|---------|---------------|
+| P1 | Critical | Immediate — within 15 mins |
+| P2 | High | Within 1 hour |
+| P3 | Medium | Within 4 hours |
+| P4 | Low | Within 24 hours |
+
+A carding operation with 48 IPs and active financial loss = **P1**.
+
+## 🔍 Deep Dive — Exercise 17 SPL Breakdown
+
+```spl
+sourcetype=access_* method=POST uri="/cart/success.do*"
+| stats dc(uri) as unique_sessions count as total_hits by clientip
+| where unique_sessions > 10
+| sort -unique_sessions
+```
+
+---
+
+### `stats dc(uri) as unique_sessions count as total_hits by clientip`
+
+This single line does **two calculations simultaneously** per IP.
+
+---
+
+**Calculation 1 — `dc(uri) as unique_sessions`**
+
+| Part | Meaning |
+|------|---------|
+| `dc(uri)` | Count how many **distinct/unique** URIs that IP hit |
+| `as unique_sessions` | Name that result `unique_sessions` |
+
+Why does this matter?
+- Each unique URI = one unique JSESSIONID
+- Each unique JSESSIONID = one stolen card identity
+- So `unique_sessions` = **number of stolen cards that IP used**
+
+---
+
+**Calculation 2 — `count as total_hits`**
+
+| Part | Meaning |
+|------|---------|
+| `count` | Total number of requests that IP made |
+| `as total_hits` | Name that result `total_hits` |
+
+This is the raw total including duplicate URIs — how many checkout attempts were made in total.
+
+---
+
+**`by clientip`**
+
+Groups both calculations separately per IP. Every IP gets its own row with its own `unique_sessions` and `total_hits` values.
+
+---
+
+### `where unique_sessions > 10`
+
+After the stats calculation, filter out any IP with 10 or fewer unique sessions.
+
+- Real human = 1 or 2 purchases max
+- Bot = 10, 20, 30, 45+ different sessions
+- Anything above 10 = **confirmed bot**
+
+---
+
+### `sort -unique_sessions`
+
+Sort by `unique_sessions` descending — IP with the most stolen cards used appears first.
+
+---
+
+### 📊 Reading the actual results
+
+| clientip | unique_sessions | total_hits | What it means |
+|----------|----------------|------------|---------------|
+| 87.194.216.51 | 45 | 110 | Used 45 stolen cards, made 110 attempts |
+| 128.241.220.82 | 30 | 80 | Used 30 stolen cards, made 80 attempts |
+| 211.166.11.101 | 30 | 74 | Used 30 stolen cards, made 74 attempts |
+
+**`unique_sessions` vs `total_hits` gap explained:**
+- `87.194.216.51` made 110 attempts but only 45 unique sessions succeeded
+- The other 65 attempts = stolen cards that were declined or invalid
+- Bot keeps trying until it finds working cards
+
+---
+
+### 💡 Key Takeaway
+
+> One IP. 45 stolen cards. 110 checkout attempts. All automated.
+> That is a carding bot caught red handed using SPL.
