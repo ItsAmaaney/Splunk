@@ -112,3 +112,10 @@
 | `7` | Unlock — screen unlock | Normal |
 | `10` | RemoteInteractive — RDP | RDP brute force detection |
 | `network` | Pass the hash | Lateral movement |
+
+7045-a System log entry recorded by the Service Control Manager whenever a new service is 
+installed on a Windows system
+
+4688-records when a new process is created
+
+4826- logs when the system starts up and loads the current Boot Configuration Data (BCD) settings
