@@ -121,3 +121,5 @@ installed on a Windows system
 4826- logs when the system starts up and loads the current Boot Configuration Data (BCD) settings
 
 20001/20003 = Plug and Play driver install events, fire when a new USB device is plugged in
+
+6416 = specifically "a new external device was recognized by the system" (Windows 8+/Server 2012+)
