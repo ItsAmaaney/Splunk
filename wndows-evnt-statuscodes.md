@@ -119,3 +119,5 @@ installed on a Windows system
 4688-records when a new process is created
 
 4826- logs when the system starts up and loads the current Boot Configuration Data (BCD) settings
+
+20001/20003 = Plug and Play driver install events, fire when a new USB device is plugged in
