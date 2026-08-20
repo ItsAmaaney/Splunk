@@ -2,7 +2,7 @@
 
 ## Topic: Windows Event Code 4688 (Process Creation) — BOTSv1
 
-### Concept
+### Concepthttps://github.com/ItsAmaaney/Splunk/edit/main/bob.smith-mw%3Acase_aug14-16.md
 - **EventCode 4688** = "a new process has been created"
 - Key fields: `New_Process_Name`, `Process_Command_Line`, `ParentProcessName`, `Account_Name`
 - Command line + parent process = the two fields that actually catch attackers (not just the process name)
@@ -195,6 +195,46 @@ attrib.exe +R +H +S +A *.cui   (hides the malware's dropped files, disguises the
 - Can't fully prove `igfxCUIService.exe` was injected vs. something else entirely without pulling the actual binary and hash-comparing it against Intel's legitimate signed version — that's a different discipline (malware/forensic analysis), not log hunting.
 - Confirmed earlier that this activity is isolated to one host — `WE8105DESK`, account `bob.smith`. No lateral spread found.
 - Still don't know the true initial access vector — how the machine got infected in the first place (phishing, drive-by, something else). `igfxCUIService.exe` getting hijacked is a midpoint in the chain, not the beginning.
+## Case Closure — bob.smith / WE8105DESK
+
+### Confirmed findings
+
+**Execution chain (fully traced via Sysmon, GUID-linked parent/child):**
+```
+igfxCUIService.exe (legit Intel Graphics service, correct native path)
+    ↓ spawned
+cmd.exe /c "C:\Windows\system32\{A6D608F0-0BDE-491A-97AE-5C4B05D86E01}.bat"
+    ↓ spawned
+attrib.exe +R +H +S +A *.cui   (defense evasion — hides dropped files as protected system files)
+```
+
+- Timestamp: `2016-08-11 03:24:31` (local) / `2016-08-10 21:54:31 UTC`
+- Host: `WE8105DESK`
+- Account: `bob.smith` (WAYNECORPINC domain)
+- MITRE ATT&CK mapping: **T1564 (Hide Artifacts)**, **T1036 (Masquerading)** — likely process injection into a trusted, signed system service to disguise the malicious child processes
+- **Scope confirmed contained** — pattern found only on this single host, no lateral movement detected elsewhere in the environment
+
+### Investigative gaps — checked and ruled out or unresolved
+
+| Vector checked | Method | Result |
+|---|---|---|
+| Sysmon FileCreate (EventID 11) for the `.bat` artifact | Raw text search on GUID string across Sysmon logs | **Not found** — only EventID 1 (process execution) events exist for this artifact; no file-creation event captured |
+| USB / removable media insertion | `EventCode=6416` (new external device recognized) | **Zero results** |
+| Persistence via scheduled task / new service | `EventCode=4698` / `7045` on host | Found unrelated legitimate Tenable vulnerability scanner artifact — ruled out as a false lead |
+| Parent process of `cmd.exe` (initial trigger) | Sysmon ProcessGuid pivot | **Resolved** — traced to `igfxCUIService.exe` |
+| True initial access vector (email, drive-by, exploit, etc.) | Broad host activity review, day-before timeline | **Inconclusive** — no direct evidence in available logs |
+
+### Conclusion
+
+Investigation confirmed execution of a malicious payload via the process chain `igfxCUIService.exe → cmd.exe → attrib.exe` on host `WE8105DESK`, account `bob.smith`, consistent with defense evasion techniques (MITRE T1564, T1036). Activity is confirmed contained to a single host, with no evidence of lateral movement.
+
+**The true initial access vector could not be conclusively determined from available log sources.** Sysmon FileCreate events (EventID 11) were not present for the identified artifact, and no direct email, web-delivery, or removable-media evidence was found in the logs covering the period preceding the infection.
+
+### Recommendation (how a real report would phrase this)
+
+Recommend enhanced logging coverage going forward — specifically Sysmon FileCreate (EventID 11), email gateway/attachment logs, and browser download logging — to close this visibility gap for future incident response on this host and similar endpoints.
+
+### Case status: **CLOSED — Execution chain confirmed. Initial access vector undetermined (logging gap).**
 
 ### The actual skill this built
 
