@@ -117,6 +117,11 @@
 installed on a Windows system
 
 4688-records when a new process is created
+#### Common Causes of a 4688 Spike
+
+- **Malicious activity** — rapid command execution, malware spawning child processes (e.g., Office → `cmd.exe`/`powershell.exe`), automated discovery scripts
+- **Misconfigured software** — a stuck app/service/scheduled task crashing and restarting in a loop
+- **Normal high-volume systems** — domain controllers, web servers, dev machines naturally generate lots of 4688s from routine automated tasks
 
 4826- logs when the system starts up and loads the current Boot Configuration Data (BCD) settings
 
