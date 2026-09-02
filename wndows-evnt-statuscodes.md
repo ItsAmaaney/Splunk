@@ -128,3 +128,13 @@ installed on a Windows system
 20001/20003 = Plug and Play driver install events, fire when a new USB device is plugged in
 
 6416 = specifically "a new external device was recognized by the system" (Windows 8+/Server 2012+)
+
+## 🔍 Key Windows Event IDs for SOC Monitoring (malware detctns).
+
+- **4688 (New Process):** Detects **programs launching**. Used to catch malware executing scripts or opening hidden apps.
+
+- **7045 (New Service):** Detects **background software installs**. Used to catch malware setting itself up to survive reboots.
+
+- **4698 (Scheduled Task):** Detects **automated timers**. Used to catch malware scheduling itself to run later or repeatedly.
+
+- **1102 / 104 (Log Cleared):** Detects **wiped evidence**. Used to catch attackers deleting logs to hide their tracks.
