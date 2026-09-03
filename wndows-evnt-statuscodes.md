@@ -103,15 +103,18 @@
 
 ### 🔑 Logon Types for EventCode 4624 / 4625
 
-| Logon Type | Meaning | SOC Relevance |
-|------------|---------|---------------|
-| `2` | Interactive — local keyboard | Normal desktop login |
-| `3` | Network — remote resource | SMB, lateral movement |
-| `4` | Batch — scheduled task | Automation |
-| `5` | Service — service startup | Normal services |
-| `7` | Unlock — screen unlock | Normal |
-| `10` | RemoteInteractive — RDP | RDP brute force detection |
-| `network` | Pass the hash | Lateral movement |
+# Windows Logon Types Quick Reference
+
+| Logon Type | Meaning | SOC / Detection Relevance |
+| :---: | :--- | :--- |
+| **2** | Interactive — Local keyboard & monitor login | Normal physical desktop logon |
+| **3** | Network — Accessing remote resources (SMB, IIS, RPC) | File shares, printer connections, and **Pass-the-Hash** lateral movement |
+| **4** | Batch — Scheduled task context | Automation scripts or malicious persistence via Scheduled Tasks |
+| **5** | Service — System service startup | Background applications and standard services launching |
+| **7** | Unlock — Workstation screen unlock | A user returning to a previously locked desktop session |
+| **9** | NewCredentials — Clones session locally with new network credentials | Staging credentials locally for lateral movement (e.g., `runas /netonly` or Mimikatz PtH) |
+| **10** | RemoteInteractive — RDP or Terminal Services | Remote GUI access, RDP brute-force detection, or RDP tunneling |
+
 
 7045-a System log entry recorded by the Service Control Manager whenever a new service is 
 installed on a Windows system
@@ -138,3 +141,20 @@ installed on a Windows system
 - **4698 (Scheduled Task):** Detects **automated timers**. Used to catch malware scheduling itself to run later or repeatedly.
 
 - **1102 / 104 (Log Cleared):** Detects **wiped evidence**. Used to catch attackers deleting logs to hide their tracks.
+## Quick Detection Wins (Spotting the Anomalies)
+
+* **Service Accounts using a Desktop GUI (Type 2 or 10)**
+  * *The Issue:* Background service accounts (like database or backup accounts) should never log into a computer's desktop screen. 
+  * *SOC Meaning:* If they do, an attacker is likely using a compromised service account password to browse the system.
+
+* **Admins RDPing into regular laptops (Type 10)**
+  * *The Issue:* Network administrators rarely use Remote Desktop (RDP) to log into a standard employee's computer. 
+  * *SOC Meaning:* This usually indicates an attacker is actively moving sideways (lateral movement) through your network.
+
+* **Sudden spikes in login failures (Type 10 or 3)**
+  * *The Issue:* Dozens of failed RDP (Type 10) or network (Type 3) login attempts occurring in just a few minutes.
+  * *SOC Meaning:* Someone is running an automated script to actively guess passwords (brute force or password spray).
+
+* **The "Two Places at Once" anomaly (Type 3)**
+  * *The Issue:* An employee is sitting at their desk typing locally (Type 2), but their account suddenly connects to a server from a completely different or unknown IP address (Type 3) at the exact same time.
+  * *SOC Meaning:* The employee's password has likely been stolen and is being used remotely by an attacker.
