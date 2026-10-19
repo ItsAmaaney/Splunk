@@ -158,3 +158,28 @@ installed on a Windows system
 * **The "Two Places at Once" anomaly (Type 3)**
   * *The Issue:* An employee is sitting at their desk typing locally (Type 2), but their account suddenly connects to a server from a completely different or unknown IP address (Type 3) at the exact same time.
   * *SOC Meaning:* The employee's password has likely been stolen and is being used remotely by an attacker.
+ 
+   # Ports, Meaning, and Suspicion Level
+
+> **Suspicion level** is a default triage priority. A port alone never decides severity. Check the process, source, destination, user, and timing before concluding.
+
+| Port | Service | Meaning | Default level | Raise it when |
+|------|---------|---------|:-------------:|---------------|
+| 53 | DNS | Translates domain names to IP addresses | 🟢 Low | Long or random subdomains, many queries to one domain, or a host using an external DNS server |
+| 80 | HTTP | Unencrypted web traffic | 🟢 Low | A non-browser process, or a rare destination |
+| 443 | HTTPS | Encrypted web traffic | 🟢 Low | Rare destination, first-time contact, or a process that shouldn't use the web |
+| 137 | NetBIOS Name Service | Windows name lookup on the local network | 🟢 Low | Bursts of replies from one unexpected host (possible poisoning) |
+| 1900 | SSDP / UPnP | Devices announcing themselves on the local network | 🟢 Low | Traffic from or to outside the local network |
+| 2055 | NetFlow | Routers and switches send traffic statistics to a collector (common default) | 🟢 Low | A host that isn't network gear is sending it |
+| 5353 | mDNS | Local name resolution without a DNS server | 🟢 Low | Traffic crossing network segments |
+| 5355 | LLMNR | Windows local name resolution fallback | 🟡 Medium | Responses from a host that isn't a normal resolver (possible credential capture) |
+| 22 | SSH | Encrypted remote command-line access | 🟡 Medium | A Windows workstation connecting out, an external source, or an unusual account |
+| 445 | SMB | Windows file sharing and remote service access | 🟠 High | Workstation-to-workstation traffic, external source, or a new account |
+| 5985 | WinRM (HTTP) | Windows remote management and remote PowerShell | 🟠 High | Unexpected source, a non-admin host, or an odd account |
+| 3389 | RDP | Remote Desktop access to Windows machines | 🟠 High | External source, odd hours, or repeated failed logons before a success |
+
+## Legend
+
+- 🟢 **Low:** background noise on most networks. Check only if something else looks off.
+- 🟡 **Medium:** common but abusable. Verify source and destination.
+- 🟠 **High:** used for remote access and lateral movement. Even a few events deserve a look.
